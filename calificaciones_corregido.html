@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gestión de Calificaciones</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: 20px;
+            background-color: #f4f4f4;
+        }
+        .container {
+            max-width: 1200px;
+            margin: auto;
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+        }
+        h1, h2 {
+            color: #333;
+        }
+        .ficha-info {
+            background-color: #e7f3ff;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+        form {
+            margin-bottom: 20px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+        }
+        input, select, button, textarea {
+            padding: 10px;
+            margin-bottom: 10px;
+            width: 100%;
+            box-sizing: border-box;
+        }
+        button {
+            background-color: #007bff;
+            color: white;
+            border: none;
+            cursor: pointer;
+            border-radius: 4px;
+        }
+        button:hover {
+            opacity: 0.9;
+        }
+        .save-btn {
+            background-color: #28a745;
+        }
+        .reset-btn {
+            background-color: #dc3545;
+        }
+        .export-btn {
+            background-color: #17a2b8;
+        }
+        .backup-btn {
+            background-color: #ffc107;
+            color: black;
+        }
+        .new-activity-btn {
+            background-color: #6f42c1;
+        }
+        .extemporanea-btn {
+            background-color: #fd7e14;
+        }
+        .change-ficha-btn {
+            background-color: #6c757d;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+        th, td {
+            border: 1px solid #ddd;
+            padding: 8px;
+            text-align: center;
+        }
+        th {
+            background-color: #f2f2f2;
+        }
+        .red {
+            background-color: #f8d7da;
+            color: #721c24;
+        }
+        .hidden {
+            display: none;
+        }
+        .section {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+        }
+        .calificaciones-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+        }
+        .calificaciones-grid div {
+            display: flex;
+            flex-direction: column;
+        }
+        @media (max-width: 768px) {
+            .container {
+                padding: 10px;
+            }
+            table {
+                font-size: 12px;
+            }
+            .calificaciones-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+</head>
+<body>
+    <div class="container">
+        <h1>Gestión de Calificaciones</h1>
+        
+        <div id="config-section" class="section">
+            <h2>Configuración Inicial</h2>
+            <form id="config-form">
+                <label for="ficha">Número de Ficha:</label>
+                <input type="text" id="ficha" required>
+                <label for="aprendices">Nombres y Apellidos de Aprendices (uno por línea):</label>
+                <textarea id="aprendices" rows="10" required></textarea>
+                <button type="submit">Guardar Configuración</button>
+            </form>
+        </div>
+
+        <div id="main-section" class="hidden">
+            <div class="ficha-info">
+                📋 Ficha Actual: <span id="ficha-actual"></span>
+                <button id="change-ficha-btn" class="change-ficha-btn" style="width: auto; float: right;">Cambiar Ficha</button>
+            </div>
+
+            <div class="section">
+                <h2>Gestión de Actividades</h2>
+                <button id="new-activity-btn" class="new-activity-btn">Crear Nueva Actividad</button>
+                <div id="create-activity" class="hidden">
+                    <form id="create-activity-form">
+                        <label for="new-actividad">Nombre de la Actividad:</label>
+                        <input type="text" id="new-actividad" required>
+                        <button type="submit">Crear Actividad</button>
+                    </form>
+                </div>
+                <label for="activity-select">Seleccionar Actividad:</label>
+                <select id="activity-select">
+                    <option value="">Selecciona una actividad</option>
+                </select>
+            </div>
+
+            <div id="calificar-section" class="section hidden">
+                <h2>Calificar Actividad: <span id="current-activity"></span></h2>
+                <div class="search-container">
+                    <label>Buscar Aprendiz:</label>
+                    <input type="text" id="search" placeholder="Escribe para buscar...">
+                </div>
+                <div id="calificaciones-container" class="calificaciones-grid"></div>
+                <button id="save-calificaciones" class="save-btn">Guardar Calificaciones</button>
+            </div>
+
+            <div id="view-section" class="section hidden">
+                <h2>Sábana de Notas: <span id="view-activity"></span></h2>
+                <div id="activity-table-container"></div>
+            </div>
+
+            <div class="section">
+                <h2>Controles</h2>
+                <button id="extemporanea-btn" class="extemporanea-btn">Calificación Extemporánea</button>
+                <button id="reset-btn" class="reset-btn">Resetear/Borrar Datos de esta Ficha</button>
+                <button id="export-btn" class="export-btn">Generar Informe Excel</button>
+                <button id="backup-btn" class="backup-btn">Guardar Respaldo (JSON)</button>
+                <input type="file" id="import-file" accept=".json" style="display: none;">
+                <button id="import-btn" class="backup-btn">Cargar Respaldo (JSON)</button>
+            </div>
+        </div>
+
+        <div id="extemporanea-section" class="hidden">
+            <h2>Calificación Extemporánea</h2>
+            <form id="extemporanea-form">
+                <label for="ext-activity-select">Seleccionar Actividad:</label>
+                <select id="ext-activity-select" required>
+                    <option value="">Selecciona una actividad</option>
+                </select>
+                <label for="ext-aprendiz-select">Seleccionar Aprendiz:</label>
+                <select id="ext-aprendiz-select" required>
+                    <option value="">Selecciona un aprendiz</option>
+                </select>
+                <label for="ext-nota">Nueva Calificación:</label>
+                <input type="number" id="ext-nota" min="0" max="100" required>
+                <button type="submit" class="save-btn">Guardar Cambio</button>
+                <button type="button" id="cancel-ext">Cancelar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        let currentFicha = '';
+        let data = {
+            ficha: '',
+            aprendices: [],
+            actividades: [] // {nombre, fecha, calificaciones: {aprendiz: nota}}
+        };
+
+        // Función para obtener la clave específica de la ficha
+        function getFichaKey(ficha) {
+            return 'calificaciones_ficha_' + ficha;
+        }
+
+        // Cargar datos de localStorage para la ficha actual
+        function loadData(ficha) {
+            const stored = localStorage.getItem(getFichaKey(ficha));
+            if (stored) {
+                data = JSON.parse(stored);
+                currentFicha = ficha;
+                document.getElementById('ficha-actual').textContent = currentFicha;
+                document.getElementById('config-section').classList.add('hidden');
+                document.getElementById('main-section').classList.remove('hidden');
+                populateActivitySelect();
+                return true;
+            }
+            return false;
+        }
+
+        // Guardar datos en localStorage para la ficha actual
+        function saveData() {
+            if (currentFicha) {
+                localStorage.setItem(getFichaKey(currentFicha), JSON.stringify(data));
+            }
+        }
+
+        // Inicializar - buscar última ficha usada
+        function init() {
+            const lastFicha = localStorage.getItem('lastFicha');
+            if (lastFicha && loadData(lastFicha)) {
+                // Datos cargados correctamente
+            } else {
+                // Mostrar formulario de configuración
+                document.getElementById('config-section').classList.remove('hidden');
+                document.getElementById('main-section').classList.add('hidden');
+            }
+        }
+
+        // Configuración inicial
+        document.getElementById('config-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const fichaInput = document.getElementById('ficha').value.trim();
+            
+            // Verificar si ya existen datos para esta ficha
+            if (loadData(fichaInput)) {
+                if (confirm('Ya existen datos para la ficha ' + fichaInput + '. ¿Deseas cargar los datos existentes?')) {
+                    localStorage.setItem('lastFicha', fichaInput);
+                    return;
+                }
+            }
+            
+            // Crear nueva configuración
+            currentFicha = fichaInput;
+            data.ficha = fichaInput;
+            data.aprendices = document.getElementById('aprendices').value.split('\n').map(name => name.trim()).filter(name => name);
+            data.actividades = [];
+            saveData();
+            localStorage.setItem('lastFicha', currentFicha);
+            
+            document.getElementById('ficha-actual').textContent = currentFicha;
+            document.getElementById('config-section').classList.add('hidden');
+            document.getElementById('main-section').classList.remove('hidden');
+            populateActivitySelect();
+        });
+
+        // Cambiar de ficha
+        document.getElementById('change-ficha-btn').addEventListener('click', function() {
+            if (confirm('¿Deseas cambiar de ficha? Los datos actuales se han guardado.')) {
+                document.getElementById('ficha').value = '';
+                document.getElementById('aprendices').value = '';
+                document.getElementById('config-section').classList.remove('hidden');
+                document.getElementById('main-section').classList.add('hidden');
+            }
+        });
+
+        // Crear nueva actividad
+        document.getElementById('new-activity-btn').addEventListener('click', function() {
+            document.getElementById('create-activity').classList.toggle('hidden');
+        });
+
+        document.getElementById('create-activity-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const nombre = document.getElementById('new-actividad').value.trim();
+            
+            // Verificar que no exista una actividad con el mismo nombre
+            const existe = data.actividades.some(act => act.nombre.toLowerCase() === nombre.toLowerCase());
+            if (existe) {
+                alert('Ya existe una actividad con ese nombre.');
+                return;
+            }
+            
+            data.actividades.push({
+                nombre: nombre,
+                fecha: new Date().toLocaleDateString(),
+                calificaciones: {}
+            });
+            saveData();
+            populateActivitySelect();
+            document.getElementById('new-actividad').value = '';
+            document.getElementById('create-activity').classList.add('hidden');
+            alert('Actividad "' + nombre + '" creada exitosamente.');
+        });
+
+        // Poblar select de actividades
+        function populateActivitySelect() {
+            const selects = ['activity-select', 'ext-activity-select'];
+            selects.forEach(id => {
+                const select = document.getElementById(id);
+                select.innerHTML = '<option value="">Selecciona una actividad</option>';
+                data.actividades.forEach((act, index) => {
+                    const option = document.createElement('option');
+                    option.value = index;
+                    option.textContent = act.nombre + ' (' + act.fecha + ')';
+                    select.appendChild(option);
+                });
+            });
+        }
+
+        // Seleccionar actividad para calificar o ver
+        document.getElementById('activity-select').addEventListener('change', function() {
+            const index = this.value;
+            if (index !== '') {
+                const act = data.actividades[index];
+                document.getElementById('current-activity').textContent = act.nombre;
+                document.getElementById('view-activity').textContent = act.nombre;
+                renderCalificacionesInputs(index);
+                renderActivityTable(index);
+                document.getElementById('calificar-section').classList.remove('hidden');
+                document.getElementById('view-section').classList.remove('hidden');
+            } else {
+                document.getElementById('calificar-section').classList.add('hidden');
+                document.getElementById('view-section').classList.add('hidden');
+            }
+        });
+
+        // Renderizar inputs para calificar
+        function renderCalificacionesInputs(index) {
+            const container = document.getElementById('calificaciones-container');
+            container.innerHTML = '';
+            data.aprendices.forEach(aprendiz => {
+                const div = document.createElement('div');
+                const nota = data.actividades[index].calificaciones[aprendiz];
+                const valor = nota !== undefined ? nota : 0;
+                div.innerHTML = `
+                    <label>${aprendiz}:</label>
+                    <input type="number" min="0" max="100" data-aprendiz="${aprendiz}" value="${valor}" required>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        // Buscador sin tildes ni mayúsculas
+        document.getElementById('search').addEventListener('input', function() {
+            const query = this.value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+            const inputs = document.querySelectorAll('#calificaciones-container > div');
+            inputs.forEach(div => {
+                const label = div.querySelector('label').textContent.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                div.style.display = label.includes(query) ? '' : 'none';
+            });
+        });
+
+        // Guardar calificaciones
+        document.getElementById('save-calificaciones').addEventListener('click', function() {
+            const index = document.getElementById('activity-select').value;
+            if (index !== '') {
+                const inputs = document.querySelectorAll('#calificaciones-container input');
+                inputs.forEach(input => {
+                    const aprendiz = input.dataset.aprendiz;
+                    const nota = parseFloat(input.value);
+                    if (!isNaN(nota)) {
+                        data.actividades[index].calificaciones[aprendiz] = nota;
+                    }
+                });
+                saveData();
+                renderActivityTable(index);
+                alert('Calificaciones guardadas exitosamente.');
+            }
+        });
+
+        // Renderizar tabla de actividad específica
+        function renderActivityTable(index) {
+            const container = document.getElementById('activity-table-container');
+            container.innerHTML = '';
+            const act = data.actividades[index];
+            const table = document.createElement('table');
+            const thead = document.createElement('thead');
+            const tbody = document.createElement('tbody');
+
+            // Encabezados
+            const headerRow = document.createElement('tr');
+            headerRow.innerHTML = '<th>Aprendiz</th><th>Calificación</th><th>Promedio Acumulado</th>';
+            thead.appendChild(headerRow);
+            table.appendChild(thead);
+
+            // Filas
+            data.aprendices.forEach(aprendiz => {
+                const row = document.createElement('tr');
+                const tdAprendiz = document.createElement('td');
+                tdAprendiz.textContent = aprendiz;
+                row.appendChild(tdAprendiz);
+
+                const nota = act.calificaciones[aprendiz] !== undefined ? act.calificaciones[aprendiz] : 0;
+                const tdNota = document.createElement('td');
+                tdNota.textContent = nota;
+                if (nota === 0 || nota < 70) {
+                    tdNota.classList.add('red');
+                }
+                row.appendChild(tdNota);
+
+                // Calcular promedio acumulado
+                let sum = 0;
+                let count = 0;
+                data.actividades.forEach(a => {
+                    if (a.calificaciones[aprendiz] !== undefined) {
+                        sum += a.calificaciones[aprendiz];
+                        count++;
+                    }
+                });
+                const promedio = count > 0 ? (sum / count).toFixed(2) : 0;
+                const tdPromedio = document.createElement('td');
+                tdPromedio.textContent = promedio;
+                row.appendChild(tdPromedio);
+
+                tbody.appendChild(row);
+            });
+
+            table.appendChild(tbody);
+            container.appendChild(table);
+        }
+
+        // Calificación extemporánea
+        document.getElementById('extemporanea-btn').addEventListener('click', function() {
+            document.getElementById('main-section').classList.add('hidden');
+            document.getElementById('extemporanea-section').classList.remove('hidden');
+            populateActivitySelect();
+            const selectAprendiz = document.getElementById('ext-aprendiz-select');
+            selectAprendiz.innerHTML = '<option value="">Selecciona un aprendiz</option>';
+            data.aprendices.forEach(aprendiz => {
+                const option = document.createElement('option');
+                option.value = aprendiz;
+                option.textContent = aprendiz;
+                selectAprendiz.appendChild(option);
+            });
+        });
+
+        document.getElementById('extemporanea-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const actIndex = document.getElementById('ext-activity-select').value;
+            const aprendiz = document.getElementById('ext-aprendiz-select').value;
+            const nota = parseFloat(document.getElementById('ext-nota').value);
+            
+            if (actIndex !== '' && aprendiz && !isNaN(nota)) {
+                data.actividades[actIndex].calificaciones[aprendiz] = nota;
+                saveData();
+                alert('Calificación extemporánea guardada exitosamente.');
+                document.getElementById('extemporanea-section').classList.add('hidden');
+                document.getElementById('main-section').classList.remove('hidden');
+                document.getElementById('extemporanea-form').reset();
+            }
+        });
+
+        document.getElementById('cancel-ext').addEventListener('click', function() {
+            document.getElementById('extemporanea-section').classList.add('hidden');
+            document.getElementById('main-section').classList.remove('hidden');
+            document.getElementById('extemporanea-form').reset();
+        });
+
+        // Resetear solo la ficha actual
+        document.getElementById('reset-btn').addEventListener('click', function() {
+            if (confirm('¿Estás seguro de borrar TODOS los datos de la ficha ' + currentFicha + '? Esta acción no se puede deshacer.')) {
+                localStorage.removeItem(getFichaKey(currentFicha));
+                localStorage.removeItem('lastFicha');
+                location.reload();
+            }
+        });
+
+        // Exportar a Excel
+        document.getElementById('export-btn').addEventListener('click', function() {
+            const wsData = [];
+            // Encabezados
+            const headers = ['Ficha: ' + data.ficha, '', ''];
+            wsData.push(headers);
+            wsData.push([]);
+            const headers2 = ['Aprendiz', 'Promedio'];
+            data.actividades.forEach(act => headers2.push(act.nombre + ' (' + act.fecha + ')'));
+            wsData.push(headers2);
+
+            // Datos
+            data.aprendices.forEach(aprendiz => {
+                const row = [aprendiz];
+                let sum = 0;
+                let count = 0;
+                data.actividades.forEach(act => {
+                    const nota = act.calificaciones[aprendiz] !== undefined ? act.calificaciones[aprendiz] : 0;
+                    row.push(nota);
+                    sum += nota;
+                    count++;
+                });
+                const promedio = count > 0 ? (sum / count).toFixed(2) : 0;
+                row.splice(1, 0, promedio);
+                wsData.push(row);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(wsData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Calificaciones');
+            XLSX.writeFile(wb, 'Informe_Calificaciones_' + data.ficha + '.xlsx');
+        });
+
+        // Guardar respaldo JSON
+        document.getElementById('backup-btn').addEventListener('click', function() {
+            const dataStr = JSON.stringify(data, null, 2);
+            const blob = new Blob([dataStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'respaldo_calificaciones_' + data.ficha + '.json';
+            a.click();
+            URL.revokeObjectURL(url);
+        });
+
+        // Cargar respaldo JSON
+        document.getElementById('import-btn').addEventListener('click', function() {
+            document.getElementById('import-file').click();
+        });
+
+        document.getElementById('import-file').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    try {
+                        const importedData = JSON.parse(event.target.result);
+                        if (!importedData.ficha) {
+                            alert('Archivo JSON inválido: falta el número de ficha.');
+                            return;
+                        }
+                        
+                        const fichaImportada = importedData.ficha;
+                        let mensaje = '¿Deseas importar los datos de la ficha ' + fichaImportada + '?';
+                        
+                        if (currentFicha === fichaImportada) {
+                            mensaje += '\n\nEsto sobrescribirá los datos actuales de esta ficha.';
+                        }
+                        
+                        if (confirm(mensaje)) {
+                            data = importedData;
+                            currentFicha = fichaImportada;
+                            saveData();
+                            localStorage.setItem('lastFicha', currentFicha);
+                            location.reload();
+                        }
+                    } catch (error) {
+                        alert('Error al cargar el archivo: ' + error.message);
+                    }
+                };
+                reader.readAsText(file);
+            }
+        });
+
+        // Inicializar
+        init();
+    </script>
+</body>
+</html>
